@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LingkarUMKM — Prototipe Interaktif Multi-Role (Pelanggan, Kasir, Owner)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.4; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .sheet-enter { animation: slideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
+  </style>
+</head>
+<body class="bg-neutral-950 text-neutral-900 min-h-screen flex flex-col">
+  <!-- Top Role Switcher Bar -->
+  <header class="sticky top-0 z-40 bg-neutral-900/95 backdrop-blur border-b border-neutral-800 px-4 py-3 text-white">
+    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <span class="h-8 w-8 rounded-xl bg-orange-600 flex items-center justify-center font-black text-sm">L</span>
+        <div>
+          <div class="font-extrabold text-sm leading-tight">LingkarUMKM <span class="text-orange-400 text-xs font-semibold">Live Prototype</span></div>
+          <div class="text-[11px] text-neutral-400">Semua peran tersinkronisasi real-time di browser ini</div>
+        </div>
+      </div>
+
+      <div class="flex bg-neutral-800 p-1 rounded-2xl text-xs font-bold gap-1">
+        <button onclick="switchRole('customer')" id="tab-customer" class="px-3.5 py-2 rounded-xl bg-orange-600 text-white transition">📱 Pelanggan</button>
+        <button onclick="switchRole('staff')" id="tab-staff" class="px-3.5 py-2 rounded-xl text-neutral-300 hover:text-white transition">📷 Kasir</button>
+        <button onclick="switchRole('owner')" id="tab-owner" class="px-3.5 py-2 rounded-xl text-neutral-300 hover:text-white transition">🏪 Owner UMKM</button>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs">
+        <span class="text-neutral-400 hidden sm:inline">Preset Sektor:</span>
+        <select id="presetSelect" onchange="applyPreset(this.value)" class="bg-neutral-800 border border-neutral-700 rounded-xl px-2.5 py-1.5 font-semibold text-white">
+          <option value="FNB">☕ Kopi Senja (Kafe)</option>
+          <option value="BARBERSHOP">💈 Garis Rapi (Barbershop)</option>
+          <option value="LAUNDRY">🧺 BersihKilat (Laundry)</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="appRoot" class="flex-1"></main>
+
+  <!-- Global Bottom Sheet Modal -->
+  <div id="sheetBackdrop" onclick="closeSheet()" class="fixed inset-0 z-50 bg-black/65 hidden items-end justify-center">
+    <div id="sheetContent" onclick="event.stopPropagation()" class="sheet-enter w-full max-w-md max-h-[88vh] overflow-y-auto rounded-t-3xl bg-white p-6 text-neutral-900 space-y-4"></div>
+  </div>
+
+  <script>
+    const PRESETS = {
+      FNB: {
+        name: "Kopi Senja",
+        slug: "kopi-senja",
+        tagline: "Seduhan hangat untuk ide besar hari ini",
+        type: "FNB",
+        catalogLabel: "Lihat Menu & Harga",
+        themeColor: "#EA580C",
+        stampsTarget: 8,
+        rewardName: "Gratis 1 Es Kopi Susu Senja",
+        wifiSsid: "KopiSenja_5G",
+        wifiPass: "ngopidulubiarfokus",
+        ig: "kopisenja.id",
+        items: [
+          { id: 1, cat: "Signature", name: "Es Kopi Susu Senja", desc: "House blend arabika + gula aren organik.", price: 24000, tags: ["Best Seller", "Dairy"], available: true },
+          { id: 2, cat: "Signature", name: "Oat Latte Caramel", desc: "Ramah lambung menggunakan oat milk.", price: 32000, tags: ["Non-Dairy", "Vegan"], available: true },
+          { id: 3, cat: "Pastry", name: "Almond Croissant", desc: "Dipanggang renyah setiap pagi.", price: 28000, tags: ["Gluten", "Nuts"], available: true },
+          { id: 4, cat: "Pastry", name: "Matcha Soft Cookie", desc: "Uji matcha Jepang dengan cokelat putih.", price: 22000, tags: ["Sweet"], available: false }
+        ]
+      },
+      BARBERSHOP: {
+        name: "Garis Rapi Barber",
+        slug: "garis-rapi",
+        tagline: "Potongan presisi tanpa antre membosankan",
+        type: "BARBERSHOP",
+        catalogLabel: "Daftar Layanan & Harga",
+        themeColor: "#0F766E",
+        stampsTarget: 6,
+        rewardName: "Gratis 1x Gentlemen Haircut + Wash",
+        wifiSsid: "GarisRapi_Lounge",
+        wifiPass: "potongrapi2026",
+        ig: "garisrapibarber",
+        items: [
+          { id: 1, cat: "Haircut", name: "Gentlemen Cut & Wash", desc: "Konsultasi gaya, potong, keramas, hair tonic & pomade.", price: 55000, tags: ["Populer", "45 Menit"], available: true },
+          { id: 2, cat: "Grooming", name: "Beard Trim & Hot Towel", desc: "Cukur jenggot rapi dengan handuk hangat.", price: 30000, tags: ["Relaksasi"], available: true },
+          { id: 3, cat: "Coloring", name: "Basic Black / Dark Brown", desc: "Pewarnaan rambut natural bebas amonia.", price: 120000, tags: ["60 Menit"], available: true }
+        ]
+      },
+      LAUNDRY: {
+        name: "BersihKilat Laundry",
+        slug: "bersih-kilat",
+        tagline: "Cuci wangi higienis, selesai tepat waktu",
+        type: "LAUNDRY",
+        catalogLabel: "Daftar Paket & Tarif",
+        themeColor: "#2563EB",
+        stampsTarget: 8,
+        rewardName: "Gratis Cuci Komplit 5 Kg",
+        wifiSsid: "BersihKilat_Guest",
+        wifiPass: "bajubersihwangi",
+        ig: "bersihkilat.id",
+        items: [
+          { id: 1, cat: "Kiloan", name: "Cuci Setrika Express 6 Jam (per Kg)", desc: "Mesin 1 pelanggan 1 tabung, deterjen cair lembut.", price: 14000, tags: ["Express", "Best Seller"], available: true },
+          { id: 2, cat: "Satuan", name: "Cuci Sepatu Sneakers Deep Clean", desc: "Pembersihan menyeluruh + anti-bakteri UV.", price: 45000, tags: ["Shoe Care"], available: true },
+          { id: 3, cat: "Bed Cover", name: "Bed Cover King Size", desc: "Vakum tungau & pelembut tahan lama.", price: 38000, tags: ["Higienis"], available: true }
+        ]
+      }
+    };
+
+    const SUDOKU_INITIAL = [
+      5,3,0, 0,7,0, 0,0,0,  6,0,0, 1,9,5, 0,0,0,  0,9,8, 0,0,0, 0,6,0,
+      8,0,0, 0,6,0, 0,0,3,  4,0,0, 8,0,3, 0,0,1,  7,0,0, 0,2,0, 0,0,6,
+      0,6,0, 0,0,0, 2,8,0,  0,0,0, 4,1,9, 0,0,5,  0,0,0, 0,8,0, 0,7,9
+    ];
+    const SUDOKU_SOL = [
+      5,3,4, 6,7,8, 9,1,2,  6,7,2, 1,9,5, 3,4,8,  1,9,8, 3,4,2, 5,6,7,
+      8,5,9, 7,6,1, 4,2,3,  4,2,6, 8,5,3, 7,9,1,  7,1,3, 9,2,4, 8,5,6,
+      9,6,1, 5,3,7, 2,8,4,  2,8,7, 4,1,9, 6,3,5,  3,4,5, 2,8,6, 1,7,9
+    ];
+
+    let state = JSON.parse(localStorage.getItem("lingkar_proto_v1")) || {
+      role: "customer",
+      ownerTab: "overview",
+      plan: "FREE",
+      tenant: JSON.parse(JSON.stringify(PRESETS.FNB)),
+      member: null,
+      staffLogged: false,
+      staffName: "Kasir Budi",
+      auditLogs: [],
+      feedbacks: [
+        { id: 1, category: "Rasa & Kualitas", message: "Kopi susunya enak banget, mungkin musik di pojok agak terlalu keras sedikit.", time: "1 jam lalu (Anonim)" }
+      ],
+      sudokuBoard: [...SUDOKU_INITIAL],
+      sudokuSelected: null
+    };
+
+    function saveState() {
+      localStorage.setItem("lingkar_proto_v1", JSON.stringify(state));
+    }
+
+    function switchRole(role) {
+      state.role = role;
+      saveState();
+      ["customer", "staff", "owner"].forEach(r => {
+        const el = document.getElementById("tab-" + r);
+        el.className = r === role
+          ? "px-3.5 py-2 rounded-xl bg-orange-600 text-white transition"
+          : "px-3.5 py-2 rounded-xl text-neutral-300 hover:text-white transition";
+      });
+      render();
+    }
+
+    function applyPreset(key) {
+      state.tenant = JSON.parse(JSON.stringify(PRESETS[key]));
+      if (state.member) state.member.stamps = Math.min(state.member.stamps, state.tenant.stampsTarget);
+      saveState();
+      render();
+    }
+
+    function openSheet(html) {
+      const backdrop = document.getElementById("sheetBackdrop");
+      const content = document.getElementById("sheetContent");
+      content.innerHTML = html;
+      backdrop.classList.remove("hidden");
+      backdrop.classList.add("flex");
+    }
+
+    function closeSheet() {
+      const backdrop = document.getElementById("sheetBackdrop");
+      backdrop.classList.add("hidden");
+      backdrop.classList.remove("flex");
+    }
+
+    // ==================== CUSTOMER VIEW ====================
+    function renderCustomer() {
+      const t = state.tenant;
+      const m = state.member;
+      const isReady = m && m.stamps >= t.stampsTarget;
+
+      let stampsGrid = "";
+      if (m) {
+        stampsGrid = `<div class="grid grid-cols-8 gap-1.5">` +
+          Array.from({ length: t.stampsTarget }).map((_, i) => `
+            <div class="aspect-square rounded-full flex items-center justify-center text-xs font-bold ${i < m.stamps ? 'text-white shadow' : 'bg-neutral-100 text-neutral-400'}"
+                 style="${i < m.stamps ? `background:${t.themeColor}` : ''}">
+              ${i < m.stamps ? '★' : i + 1}
+            </div>
+          `).join("") + `</div>`;
+      }
+
+      return `
+        <div class="min-h-[calc(100vh-64px)] flex flex-col items-center px-4 py-8 transition-colors" style="background:${t.themeColor}">
+          <div class="w-full max-w-md space-y-4 text-white">
+            <div class="text-center space-y-1 py-2">
+              <div class="mx-auto h-14 w-14 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center text-2xl font-black">${t.name.charAt(0)}</div>
+              <h1 class="text-2xl font-extrabold tracking-tight">${t.name}</h1>
+              <p class="text-sm text-white/85">${t.tagline}</p>
+            </div>
+
+            <div class="rounded-3xl bg-white p-5 text-neutral-900 shadow-xl space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Loyalty Member</span>
+                  <h2 class="text-base font-extrabold">${t.rewardName}</h2>
+                </div>
+                <span class="rounded-full bg-neutral-100 px-3 py-1 text-xs font-extrabold">
+                  ${m ? `${m.stamps}/${t.stampsTarget} Stamp` : `Target ${t.stampsTarget} Stamp`}
+                </span>
+              </div>
+              ${stampsGrid}
+              <button onclick="${m ? 'showQrSheet()' : 'showRegisterSheet()'}"
+                class="w-full rounded-2xl py-3.5 px-4 font-bold text-white shadow-md active:scale-[0.99] transition"
+                style="background:${isReady ? '#059669' : t.themeColor}">
+                ${isReady ? '🎁 Klaim Hadiah Gratis di Kasir!' : m ? '🔳 Tampilkan QR Member Saya' : 'Mulai Kumpulkan Stamp Gratis →'}
+              </button>
+            </div>
+
+            <button onclick="showMenuSheet()" class="w-full rounded-2xl bg-white/95 p-4 text-neutral-900 font-bold shadow flex items-center justify-between">
+              <span>📖 ${t.catalogLabel}</span>
+              <span class="text-neutral-400">→</span>
+            </button>
+
+            <div class="grid grid-cols-2 gap-3">
+              <button onclick="showWifiSheet()" class="rounded-2xl bg-white/95 p-4 text-neutral-900 font-bold shadow text-left">
+                📶 <span class="text-sm ml-1">Wi-Fi Gratis</span>
+              </button>
+              <button onclick="showSudokuSheet()" class="rounded-2xl bg-white/95 p-4 text-neutral-900 font-bold shadow text-left">
+                🧩 <span class="text-sm ml-1">Main Sudoku</span>
+              </button>
+            </div>
+
+            <button onclick="showFeedbackSheet()" class="w-full rounded-2xl bg-black/20 backdrop-blur p-4 text-white font-semibold flex items-center justify-between border border-white/15 text-sm">
+              <span>💬 Bisikkan Saran Anonim ke Owner</span>
+              <span>→</span>
+            </button>
+
+            <div class="pt-3 text-center space-y-2 text-xs text-white/85">
+              <div>@${t.ig}</div>
+              ${state.plan === 'FREE' ? `
+                <div>
+                  <button onclick="switchRole('owner')" class="rounded-full bg-black/25 px-3 py-1 text-[11px]">
+                    Powered by <strong>LingkarUMKM</strong> — Hilangkan watermark di Paket Starter →
+                  </button>
+                </div>` : ''}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function showRegisterSheet() {
+      openSheet(`
+        <div class="flex justify-between items-center border-b pb-3">
+          <h3 class="font-extrabold text-lg">Daftar Member Cepat (&lt;15 Detik)</h3>
+          <button onclick="closeSheet()" class="rounded-full bg-neutral-100 px-2.5 py-1 text-sm font-bold">✕</button>
+        </div>
+        <form onsubmit="submitRegister(event)" class="space-y-3">
+          <input id="regName" required placeholder="Nama Panggilan" class="w-full rounded-xl border p-3 text-sm" />
+          <input id="regWa" required type="tel" placeholder="Nomor WhatsApp (0812...)" class="w-full rounded-xl border p-3 text-sm" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="regDay" type="number" min="1" max="31" placeholder="Tgl Lahir (Opsional)" class="rounded-xl border p-3 text-sm" />
+            <input id="regMonth" type="number" min="1" max="12" placeholder="Bulan Lahir (1-12)" class="rounded-xl border p-3 text-sm" />
+          </div>
+          <p class="text-xs text-neutral-500">Tanpa tahun lahir — privasi terjaga, khusus kado ulang tahun.</p>
+          <button class="w-full rounded-xl py-3.5 font-bold text-white" style="background:${state.tenant.themeColor}">
+            Buat Kartu & Tampilkan QR
+          </button>
+        </form>
+      `);
+    }
+
+    function submitRegister(e) {
+      e.preventDefault();
+      const name = document.getElementById("regName").value.trim();
+      const wa = document.getElementById("regWa").value.trim();
+      const code = Math.random().toString(36).substring(2, 8).toUpperCase();
+      state.member = { name, wa, code, stamps: 1, lastStampedAt: null };
+      saveState();
+      render();
+      showQrSheet();
+    }
+
+    function showQrSheet() {
+      const m = state.member;
+      const walletBtn = state.plan === "PRO"
+        ? `<button onclick="alert('File .pkpass Apple Wallet & Google Wallet berhasil dipicu (termasuk pengingat lokasi GPS kafe)!')" class="w-full rounded-xl bg-neutral-900 py-3 text-xs font-bold text-white"> Add to Apple / Google Wallet</button>`
+        : `<button onclick="switchRole('owner'); closeSheet();" class="w-full rounded-xl bg-neutral-100 py-2.5 text-xs font-semibold text-neutral-600">🔒 Fitur Apple/Google Wallet aktif di Paket Bisnis Pro</button>`;
+
+      openSheet(`
+        <div class="flex justify-between items-center border-b pb-3">
+          <h3 class="font-extrabold text-lg">Kartu Member Saya</h3>
+          <button onclick="closeSheet()" class="rounded-full bg-neutral-100 px-2.5 py-1 text-sm font-bold">✕</button>
+        </div>
+        <div class="text-center space-y-3">
+          <p class="text-sm text-neutral-600">Halo <strong>${m.name}</strong>, tunjukkan QR ini di kasir (atau pindah ke tab <strong>📷 Kasir</strong> untuk simulasi scan):</p>
+          <div class="mx-auto inline-block rounded-2xl border-2 border-neutral-200 p-4 bg-white">
+            <div class="grid grid-cols-7 gap-1 w-40 h-40 bg-white p-1">
+              ${Array.from({ length: 49 }).map((_, i) => `<div class="${(i * 7 + m.code.charCodeAt(i % 6)) % 2 === 0 ? 'bg-neutral-900' : 'bg-neutral-100'} rounded-[2px]"></div>`).join("")}
+            </div>
+          </div>
+          <div>
+            <span class="text-xs text-neutral-400 block">Kode Manual 6-Digit</span>
+            <span class="font-mono text-2xl font-black tracking-widest">${m.code}</span>
+          </div>
+          ${walletBtn}
+        </div>
+      `);
+    }
+
+    function showMenuSheet(searchQuery = "") {
+      const items = state.tenant.items.filter(i => i.name.toLowerCase().includes(searchQuery.toLowerCase()));
+      openSheet(`
+        <div class="flex justify-between items-center border-b pb-3">
+          <h3 class="font-extrabold text-lg">${state.tenant.catalogLabel}</h3>
+          <button onclick="closeSheet()" class="rounded-full bg-neutral-100 px-2.5 py-1 text-sm font-bold">✕</button>
+        </div>
+        <input oninput="showMenuSheet(this.value)" value="${searchQuery}" placeholder="Cari produk atau layanan..." class="w-full rounded-xl border bg-neutral-50 px-4 py-2.5 text-sm" />
+        <div class="divide-y space-y-3">
+          ${items.map(i => `
+            <div class="pt-3 flex justify-between gap-3 ${!i.available ? 'opacity-45' : ''}">
+              <div class="space-y-1">
+                <div class="font-bold text-sm">${i.name} ${!i.available ? '<span class="text-red-600 text-xs">(Habis)</span>' : ''}</div>
+                <div class="text-xs text-neutral-500">${i.desc}</div>
+                <div class="flex gap-1 flex-wrap">${i.tags.map(tg => `<span class="rounded bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">${tg}</span>`).join("")}</div>
+              </div>
+              <div class="font-extrabold text-sm whitespace-nowrap">Rp ${i.price.toLocaleString("id-ID")}</div>
+            </div>
+          `).join("")}
+        </div>
+      `);
+    }
+
+    function showWifiSheet() {
+      openSheet(`
+        <div class="flex justify-between items-center border-b pb-3">
+          <h3 class="font-extrabold text-lg">Wi-Fi Lokasi</h3>
+          <button onclick="closeSheet()" class="rounded-full bg-neutral-100 px-2.5 py-1 text-sm font-bold">✕</button>
+        </div>
+        <div class="rounded-2xl bg-neutral-100 p-4 text-center space-y-1">
+          <div class="text-xs text-neutral-500">Nama Jaringan (SSID)</div>
+          <div class="text-lg font-extrabold">${state.tenant.wifiSsid}</div>
+          <div class="text-xs text-neutral-500 pt-2">Password</div>
+          <div class="font-mono text-base font-bold">${state.tenant.wifiPass}</div>
+        </div>
+        <button id="wifiCopyBtn" onclick="navigator.clipboard.writeText('${state.tenant.wifiPass}'); this.innerText='✓ Tersalin! Buka Pengaturan Wi-Fi HP Anda'"
+          class="w-full rounded-xl py-3.5 font-bold text-white" style="background:${state.tenant.themeColor}">
+          Salin Password Wi-Fi
+        </button>
+      `);
+    }
+
+    function showSudokuSheet() {
+      const done = state.sudokuBoard.every((v, idx) => v === SUDOKU_SOL[idx]);
+      openSheet(`
+        <div class="flex justify-between items-center border-b pb-3">
+          <h3 class="font-extrabold text-lg">Mini Sudoku (Auto-Save)</h3>
+          <button onclick="closeSheet()" class="rounded-full bg-neutral-100 px-2.5 py-1 text-sm font-bold">✕</button>
+        </div>
+        ${done ? '<div class="rounded-xl bg-emerald-100 p-3 text-center text-xs font-bold text-emerald-800">Selamat! Sudoku selesai!</div>' : ''}
+        <div class="grid grid-cols-9 border-2 border-neutral-800 bg-neutral-800 gap-[1px] rounded-lg overflow-hidden">
+          ${state.sudokuBoard.map((val, idx) => {
+            const fixed = SUDOKU_INITIAL[idx] !== 0;
+            const wrong = val !== 0 && val !== SUDOKU_SOL[idx];
+            return `<button onclick="state.sudokuSelected=${idx}; showSudokuSheet()"
+              class="aspect-square flex items-center justify-center text-sm font-bold ${state.sudokuSelected === idx ? 'bg-amber-200' : fixed ? 'bg-neutral-100 text-neutral-900' : 'bg-white text-blue-700'} ${wrong ? '!text-red-600 bg-red-50' : ''}">
+              ${val || ''}
+            </button>`;
+          }).join("")}
+        </div>
+        <div class="grid grid-cols-5 gap-1.5">
+          ${[1,2,3,4,5,6,7,8,9].map(n => `<button onclick="setSudokuNum(${n})" class="rounded-lg bg-neutral-100 py-2.5 text-sm font-bold">${n}</button>`).join("")}
+          <button onclick="setSudokuNum(0)" class="rounded-lg bg-red-50 py-2.5 text-xs font-bold text-red-700">Hapus</button>
+        </div>
+      `);
+    }
+
+    function setSudokuNum(n) {
+      const idx = state.sudokuSelected;
+      if (idx === null || SUDOKU_INITIAL[idx] !== 0) return;
+      state.sudokuBoard[idx] = n;
+      saveState();
+      showSudokuSheet();
+    }
+
+    function showFeedbackSheet() {
+      openSheet(`
+        <div class="flex justify-between items-center border-b pb-3">
+          <h3 class="font-extrabold text-lg">Kotak Saran 100% Anonim</h3>
+          <button onclick="closeSheet()" class="rounded-full bg-neutral-100 px-2.5 py-1 text-sm font-bold">✕</button>
+        </div>
+        <form onsubmit="submitFeedback(event)" class="space-y-3">
+          <div class="rounded-xl bg-amber-50 p-3 text-xs text-amber-900">
+            Identitas akun tidak direkam dan pesan ditunda 45–120 menit agar staf tidak menebak meja Anda.
+          </div>
+          <select id="fbCat" class="w-full rounded-xl border p-3 text-sm">
+            <option>Rasa & Kualitas</option>
+            <option>Pelayanan Staf</option>
+            <option>Kebersihan & Suasana</option>
+          </select>
+          <textarea id="fbMsg" required rows="3" placeholder="Tulis masukan jujur untuk pemilik usaha..." class="w-full rounded-xl border p-3 text-sm"></textarea>
+          <button class="w-full rounded-xl py-3.5 font-bold text-white" style="background:${state.tenant.themeColor}">Kirim Secara Anonim</button>
+        </form>
+      `);
+    }
+
+    function submitFeedback(e) {
+      e.preventDefault();
+      const cat = document.getElementById("fbCat").value;
+      const msg = document.getElementById("fbMsg").value.trim();
+      state.feedbacks.unshift({ id: Date.now(), category: cat, message: msg, time: "Baru disimulasikan masuk (Delayed 65m)" });
+      saveState();
+      openSheet(`
+        <div class="rounded-2xl bg-emerald-50 p-5 text-center space-y-2 text-emerald-900">
+          <div class="text-2xl">✅</div>
+          <div class="font-extrabold">Masukan Anonim Terjadwal!</div>
+          <p class="text-xs">Pesan dijadwalkan masuk ke inbox Owner dalam 65 menit (buka tab <strong>🏪 Owner UMKM</strong> untuk melihat simulasi hasilnya).</p>
+          <button onclick="closeSheet()" class="mt-2 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white">Tutup</button>
+        </div>
+      `);
+    }
+
+    // ==================== STAFF SCANNER VIEW ====================
+    function renderStaff() {
+      if (!state.staffLogged) {
+        return `
+          <div class="min-h-[calc(100vh-64px)] flex items-center justify-center p-4 text-white">
+            <form onsubmit="loginStaff(event)" class="w-full max-w-sm rounded-3xl bg-neutral-900 border border-neutral-800 p-6 space-y-4">
+              <h2 class="text-xl font-extrabold text-center">Login PWA Scanner Kasir</h2>
+              <p class="text-xs text-neutral-400 text-center">Gunakan PIN Demo Kasir Budi: <strong class="text-white">112233</strong></p>
+              <input id="staffPinInput" required value="112233" maxlength="6" class="w-full rounded-xl bg-neutral-950 border border-neutral-700 p-3 text-center font-mono text-xl tracking-widest" />
+              <button class="w-full rounded-xl bg-orange-600 py-3.5 font-bold">Masuk ke Scanner</button>
+            </form>
+          </div>
+        `;
+      }
+
+      const m = state.member;
+      const minsAgo = m && m.lastStampedAt ? Math.floor((Date.now() - m.lastStampedAt) / 60000) : null;
+      const isFraudWarn = minsAgo !== null && minsAgo < 5;
+
+      return `
+        <div class="max-w-md mx-auto p-4 space-y-4 text-white">
+          <div class="rounded-2xl bg-neutral-900 px-4 py-3 flex justify-between items-center">
+            <div>
+              <div class="text-xs text-neutral-400">${state.tenant.name}</div>
+              <div class="font-bold text-sm">Kasir Aktif: ${state.staffName}</div>
+            </div>
+            <button onclick="state.staffLogged=false; saveState(); render();" class="text-xs text-red-400 underline">Keluar</button>
+          </div>
+
+          ${!m ? `
+            <div class="rounded-3xl bg-neutral-900 p-6 text-center space-y-3 border border-neutral-800">
+              <div class="text-3xl">📷</div>
+              <p class="text-sm text-neutral-300">Belum ada pelanggan aktif. Silakan daftar member terlebih dahulu di tab <strong>📱 Pelanggan</strong>, lalu kembali ke sini.</p>
+              <button onclick="switchRole('customer')" class="rounded-xl bg-orange-600 px-4 py-2.5 text-xs font-bold">Ke Layar Pelanggan →</button>
+            </div>
+          ` : `
+            <div class="rounded-3xl bg-neutral-900 p-6 space-y-4 border border-neutral-800">
+              <div class="text-center">
+                <span class="text-xs text-neutral-400">Simulasi Scan QR Pelanggan Aktif</span>
+                <h3 class="text-2xl font-black mt-0.5">${m.name} (${m.code})</h3>
+                <p class="text-orange-400 font-extrabold text-lg">${m.stamps} / ${state.tenant.stampsTarget} Stamp</p>
+              </div>
+
+              ${isFraudWarn ? `
+                <div class="rounded-2xl bg-amber-500/20 border border-amber-500 p-3 text-xs text-amber-200">
+                  ⚠️ <strong>Peringatan Anti-Fraud Cooldown:</strong> Pelanggan ini baru saja mendapat stamp ${minsAgo} menit lalu (&lt;5 menit). Pastikan ada struk pembelian baru!
+                </div>
+              ` : ''}
+
+              <input id="notaInput" placeholder="Nomor Nota Kasir (Opsional)" class="w-full rounded-xl bg-neutral-950 border border-neutral-800 p-3 text-sm" />
+
+              <div class="space-y-2">
+                <button onclick="staffAddStamp(1)" class="w-full rounded-2xl bg-emerald-600 py-4 font-extrabold text-sm">
+                  + Konfirmasi Tambah 1 Stamp
+                </button>
+                ${m.stamps >= state.tenant.stampsTarget ? `
+                  <button onclick="staffAddStamp(-state.tenant.stampsTarget)" class="w-full rounded-2xl bg-orange-600 py-3.5 font-extrabold text-sm">
+                    🎁 Tukarkan Hadiah (-${state.tenant.stampsTarget} Stamp)
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function loginStaff(e) {
+      e.preventDefault();
+      const pin = document.getElementById("staffPinInput").value;
+      if (pin === "112233") {
+        state.staffLogged = true;
+        saveState();
+        render();
+      } else {
+        alert("PIN salah! Gunakan 112233 untuk demo.");
+      }
+    }
+
+    function staffAddStamp(delta) {
+      const nota = document.getElementById("notaInput").value.trim();
+      state.member.stamps = Math.max(0, state.member.stamps + delta);
+      if (delta > 0) state.member.lastStampedAt = Date.now();
+      state.auditLogs.unshift({
+        customer: state.member.name,
+        delta,
+        staff: state.staffName,
+        nota: nota || "-",
+        time: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })
+      });
+      saveState();
+      alert(`Transaksi berhasil! Saldo ${state.member.name} sekarang: ${state.member.stamps} Stamp.`);
+      render();
+    }
+
+    // ==================== OWNER VIEW ====================
+    function renderOwner() {
+      const t = state.tenant;
+      return `
+        <div class="max-w-4xl mx-auto p-6 space-y-6">
+          <div class="rounded-3xl bg-white p-6 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <span class="rounded-full bg-orange-100 text-orange-800 px-3 py-1 text-xs font-extrabold">Paket Aktif: ${state.plan}</span>
+              <h2 class="text-2xl font-black mt-1">${t.name} — Dashboard Owner</h2>
+            </div>
+            <div class="flex gap-2 text-xs font-bold">
+              <button onclick="upgradePlan('STARTER')" class="rounded-xl border px-3 py-2 hover:bg-neutral-50">Simulasi QRIS Starter (Rp 99rb)</button>
+              <button onclick="upgradePlan('PRO')" class="rounded-xl bg-neutral-900 text-white px-3 py-2">Simulasi QRIS Pro (Rp 249rb)</button>
+            </div>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-6">
+            <div class="rounded-3xl bg-white p-6 space-y-3">
+              <h3 class="font-extrabold text-base">Branding Cepat & Aturan Stamp</h3>
+              <div class="grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label class="font-bold">Nama Usaha</label>
+                  <input value="${t.name}" oninput="state.tenant.name=this.value; saveState()" class="w-full rounded-xl border p-2.5 mt-1" />
+                </div>
+                <div>
+                  <label class="font-bold">Warna Tema</label>
+                  <input type="color" value="${t.themeColor}" oninput="state.tenant.themeColor=this.value; saveState()" class="w-full h-10 rounded-xl border p-1 mt-1 cursor-pointer" />
+                </div>
+              </div>
+              <div class="text-xs">
+                <label class="font-bold">Nama Hadiah Gratis</label>
+                <input value="${t.rewardName}" oninput="state.tenant.rewardName=this.value; saveState()" class="w-full rounded-xl border p-2.5 mt-1" />
+              </div>
+            </div>
+
+            <div class="rounded-3xl bg-white p-6 space-y-3">
+              <h3 class="font-extrabold text-base">Kontrol Stok Katalog 1-Klik</h3>
+              <div class="divide-y text-sm">
+                ${t.items.map((item, idx) => `
+                  <div class="py-2.5 flex justify-between items-center">
+                    <div>
+                      <div class="font-bold">${item.name}</div>
+                      <div class="text-xs text-neutral-400">Rp ${item.price.toLocaleString("id-ID")}</div>
+                    </div>
+                    <button onclick="state.tenant.items[${idx}].available=!state.tenant.items[${idx}].available; saveState(); render();"
+                      class="rounded-xl px-3 py-1.5 text-xs font-bold ${item.available ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}">
+                      ${item.available ? 'Tersedia' : 'Habis'}
+                    </button>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-6">
+            <div class="rounded-3xl bg-white p-6 space-y-3">
+              <h3 class="font-extrabold text-base">Log Audit Kasir</h3>
+              <div class="divide-y text-xs">
+                ${state.auditLogs.length === 0 ? '<p class="text-neutral-400">Belum ada scan stamp dari tab Kasir.</p>' : state.auditLogs.map(l => `
+                  <div class="py-2 flex justify-between">
+                    <div><strong>${l.customer}</strong> (${l.delta > 0 ? '+' + l.delta : l.delta} Stamp) • Oleh ${l.staff} (Nota: ${l.nota})</div>
+                    <span class="text-neutral-400">${l.time}</span>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+
+            <div class="rounded-3xl bg-white p-6 space-y-3">
+              <h3 class="font-extrabold text-base">Inbox Saran Anonim</h3>
+              <div class="space-y-2">
+                ${state.feedbacks.map(f => `
+                  <div class="rounded-2xl bg-neutral-50 p-3 text-xs space-y-1">
+                    <div class="flex justify-between"><span class="font-bold">${f.category}</span><span class="text-neutral-400">${f.time}</span></div>
+                    <p class="text-neutral-700">${f.message}</p>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function upgradePlan(plan) {
+      state.plan = plan;
+      saveState();
+      alert(`Pembayaran QRIS terverifikasi! Paket toko aktif: ${plan}. Watermark dihapus ${plan === 'PRO' ? '& fitur Apple/Google Wallet aktif!' : ''}`);
+      render();
+    }
+
+    function render() {
+      const root = document.getElementById("appRoot");
+      if (state.role === "customer") root.innerHTML = renderCustomer();
+      else if (state.role === "staff") root.innerHTML = renderStaff();
+      else root.innerHTML = renderOwner();
+    }
+
+    render();
+  </script>
+</body>
+</html>
